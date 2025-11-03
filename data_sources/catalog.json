@@ -1,0 +1,5 @@
+﻿{
+  "drought": "data_sources/drought_sources.json",
+  "flood": "data_sources/flood_sources.json",
+  "heatwave": "data_sources/heatwave_sources.json"
+}
