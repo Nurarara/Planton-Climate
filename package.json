@@ -1,0 +1,20 @@
+{
+  "name": "planton-climate-v2",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Planton Climate V2 public explorer workspace",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "lint:web": "npm --prefix apps/web run lint",
+    "test:web": "npm --prefix apps/web run test",
+    "dev:api": "python -m uvicorn apps.api.app.main:app --app-dir . --reload --host 127.0.0.1 --port 8000",
+    "test:api": "python -m pytest apps/api/tests jobs/tests",
+    "build": "npm run build:web",
+    "test": "npm run test:web && npm run test:api"
+  }
+}

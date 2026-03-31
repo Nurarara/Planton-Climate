@@ -1,22 +1,21 @@
 from __future__ import annotations
 
 import glob
+import os
 from pathlib import Path
+
+from utils.gcp import get_storage_client
 
 
 def upload_model_forecasts(
     models_dir: Path = Path("data/models"),
-    bucket_name: str = "planton-global-data",
-    credentials_path: Path = Path("config/planton-bigquery-key.json"),
+    bucket_name: str = os.getenv("PLANTON_BUCKET_NAME", "planton-global-data"),
+    credentials_path: Path | None = None,
 ) -> None:
-    from google.cloud import storage  # type: ignore[import-not-found]
-
     if not models_dir.exists():
         raise FileNotFoundError(f"Models directory not found: {models_dir}")
-    if not credentials_path.exists():
-        raise FileNotFoundError(f"GCS credentials not found: {credentials_path}")
 
-    client = storage.Client.from_service_account_json(str(credentials_path))
+    client = get_storage_client(credentials_path=credentials_path)
     bucket = client.bucket(bucket_name)
 
     pattern = str(models_dir / "*_risk_global_*.parquet")

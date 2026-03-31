@@ -2,3 +2,13 @@ streamlit
 altair
 pandas
 numpy
+pyarrow
+requests
+PyYAML
+google-cloud-storage
+google-cloud-bigquery
+google-cloud-bigquery-storage
+google-api-core
+pydeck
+joblib
+scikit-learn

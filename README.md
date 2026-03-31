@@ -1,207 +1,77 @@
-# Plankton1 — Global Climate Risk Intelligence Platform
+# Planton Climate V2
 
-AI-assisted pipelines that ingest worldwide climate signals, engineer features, train drought/flood/heatwave models, publish forecasts to Google Cloud, and surface the results through interactive Streamlit dashboards.
+Planton Climate V2 is a public climate risk explorer built around drought, flood, and heatwave signals. It keeps the original Python climate pipeline as the data engine, adds a FastAPI service for normalized access, and ships a modern Next.js frontend designed to explain the dashboard before asking users to interpret it.
 
----
+## Architecture
 
-## Contents
+- `app/`, `ingestion/`, `models/`, `pipeline/`, `processing/`, `risk_engine/`, `sync/`, `upload/`: legacy Python and Streamlit code kept intact as the original pipeline and reference app.
+- `apps/api`: FastAPI backend for the V2 product.
+- `apps/web`: Next.js 16 public explorer frontend.
+- `jobs`: daily refresh and snapshot generation scripts for scheduled execution.
 
-- [Project Map](#project-map)
-- [Phase Highlights](#phase-highlights)
-- [Quick Start](#quick-start)
-- [Core Pipelines](#core-pipelines)
-- [Cloud Integration](#cloud-integration)
-- [Global Dashboard](#global-dashboard)
-- [Automation Hints](#automation-hints)
-- [Troubleshooting](#troubleshooting)
+## Product Surfaces
 
----
+- `/`: onboarding-rich landing page explaining what the project is, what the dashboard shows, how to use it, and how to read the scores.
+- `/explore`: live multi-hazard explorer with global field, rankings, trends, and location search.
+- `/location/[slug]`: city profile with forecast, local history, and peer comparisons.
+- `/methodology`: data sources, interpretation, limits, and pipeline explanation.
 
-## Project Map
+## API
 
-```
-untitledX/
-├── app/
-│   ├── streamlit_app.py            # Phase 1 drought dashboard (local CSVs)
-│   └── global_dashboard.py         # Phase 5 multi-hazard BigQuery dashboard
-├── config/
-│   ├── cities.csv                  # Phase 3A city registry
-│   └── planton-bigquery-key.json   # Service account for GCS/BigQuery
-├── data/
-│   ├── models/                     # Per-city + global forecasts & risk parquet
-│   ├── processed/                  # Engineered features (city/global)
-│   └── raw/                        # Raw API pulls
-├── ingestion/                      # NASA POWER & Open-Meteo clients
-├── models/                         # Training + forecasting modules
-├── pipeline/                       # Multi-city orchestrator
-├── processing/                     # Feature engineering
-├── risk_engine/                    # Risk scoring utilities
-├── sync/                           # BigQuery external table sync tools
-├── upload/                         # GCS upload helpers
-└── utils/                          # Shared helpers (caching, requests, BQ)
-```
+The V2 API exposes:
 
----
+- `GET /v1/health`
+- `GET /v1/metadata`
+- `GET /v1/overview`
+- `GET /v1/map`
+- `GET /v1/rankings`
+- `GET /v1/search`
+- `GET /v1/locations/{slug}`
 
-## Phase Highlights
+It prefers BigQuery when configured, and falls back to the checked-in local model outputs when cloud access is unavailable.
 
-| Phase | Summary | Key Artifacts |
-|-------|---------|---------------|
-| **1 – Seed Scaffold** | Baseline directory layout, placeholder ingestion/models/utilities. | `app/streamlit_app.py`, `ingestion/nasa_api.py`, `processing/compute_features.py` |
-| **2 – Drought Module** | Real NASA ingest, drought features, model, risk engine, Streamlit prototype. | `models/drought_model.py`, `risk_engine/climate_index.py` |
-| **3A – Multi-city Expansion** | Iterate over cities, write per-city features/forecasts/risk outputs; aggregate summaries. | `config/cities.csv`, `pipeline/run_phase3a.py` |
-| **3B – Global Grid** | Grid-based ingestion (5°), global feature parquet, upload + external tables. | `ingestion/global_ingest.py`, `processing/global_transform.py`, `upload/gcs_uploader.py`, `sync/bigquery_sync.py` |
-| **4 – AI Forecasting** | Feature pipeline from BigQuery, ML training, global forecasts, synced risk tables. | `models/feature_engineering.py`, `models/train_models.py`, `models/forecast_engine.py`, `upload/gcs_model_uploader.py`, `sync/bq_models_sync.py` |
-| **5 – Live Dashboard** | Streamlit app that reads BigQuery risk tables, shows global map/trend/country stats, insights. | `app/global_dashboard.py`, `utils/query_bigquery.py` |
+## Local Development
 
----
-
-## Quick Start
+### Frontend
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate              # Windows
-pip install -r requirements.txt
-
-# Local drought dashboard (Phase 1 prototype)
-streamlit run app/streamlit_app.py
-
-# Global dashboard (Phase 5)
-set GOOGLE_APPLICATION_CREDENTIALS=config\planton-bigquery-key.json
-streamlit run app/global_dashboard.py
+npm install --prefix apps/web
+npm run dev:web
 ```
 
-> **Note**: Streamlit’s caching prints “No runtime found” when invoked from plain Python (`python -c`); this is harmless. Use `streamlit run` during normal operation.
+### API
 
----
-
-## Core Pipelines
-
-### Single-city drought pipeline
 ```bash
-python ingestion/nasa_api.py                     # Fetch NASA POWER sample
-python processing/compute_features.py            # Produce drought_features.csv
-python models/drought_model.py                   # Train + forecast drought dryness
-python -c "from risk_engine.climate_index import compute_drought_risk; compute_drought_risk()"
+python -m pip install -e apps/api[dev]
+npm run dev:api
 ```
-Outputs land in `data/raw/`, `data/processed/`, and `data/models/`.
 
-### Multi-city automation (Phase 3A)
+### Tests
+
 ```bash
-python pipeline/run_phase3a.py
+npm run test:web
+python -m pytest apps/api/tests jobs/tests
 ```
-What it does:
-- Pulls NASA/Open-Meteo & heatwave data per city in `config/cities.csv`.
-- Computes drought/flood/heatwave features and forecasts per city.
-- Writes:
-  - `data/models/<city>_<hazard>_forecast.csv`
-  - `data/models/<city>_<hazard>_risk.csv`
-- Aggregates to:
-  - `data/models/all_cities_risk.csv`
-  - `data/models/country_summary.csv` + dated parquet/CSV snapshots.
-  - `data/models/top_cities_risk.csv`
 
-### Global grid ingestion (Phase 3B)
+## Daily Refresh
+
+To dry-run the scheduled job:
+
 ```bash
-python ingestion/global_ingest.py                 # 1,476 grid points (5°)
-python processing/global_transform.py             # Compute dryness & rainfall anomalies
-python upload/gcs_uploader.py                     # Upload parquet + summaries
-python sync/bigquery_sync.py                      # Ensure BQ external tables
+python -m jobs.planton_jobs.run_daily_refresh --dry-run
 ```
-Generated resources:
-- `data/raw/global_features_raw.csv`
-- `data/processed/features_global_YYYYMMDD.parquet`
-- BigQuery external tables:
-  - `planton-476021.planton_global.grid_features_daily_ext`
-  - `planton-476021.planton_global.country_summary_ext`
-  - `planton-476021.planton_global.top_cities_risk.csv` (via CSV uploaded to `summary/`)
 
-### Global ML training & forecasting (Phase 4)
+To build a fallback JSON snapshot from the latest local outputs:
+
 ```bash
-python models/feature_engineering.py              # Build training feature parquet + upload
-python models/train_models.py                     # Train drought/flood/heatwave models
-python models/forecast_engine.py                  # 7-day forecasts for each hazard
-python upload/gcs_model_uploader.py               # Upload *_risk_global_*.parquet
-python sync/bq_models_sync.py                     # Sync BQ external tables
-```
-Resulting objects:
-- `data/models/drought_model.pkl`, `flood_model.pkl`, `heatwave_model.pkl`
-- `data/models/{hazard}_risk_global_YYYYMMDD.parquet`
-- `gs://planton-global-data/models/...` (forecasts)
-- BigQuery external tables:
-  - `planton-476021.planton_global.drought_risk_ext`
-  - `planton-476021.planton_global.flood_risk_ext`
-  - `planton-476021.planton_global.heatwave_risk_ext`
-
----
-
-## Cloud Integration
-
-| Component | Bucket / Dataset | Purpose |
-|-----------|------------------|---------|
-| Raw & processed uploads | `gs://planton-global-data/raw/`, `processed/`, `summary/` | Phase 3B data lake |
-| Model outputs | `gs://planton-global-data/models/` | Phase 4 forecasts for BQ |
-| BigQuery dataset | `planton-476021.planton_global` | All external tables (grid features, summaries, risk) |
-| Credentials | `config/planton-bigquery-key.json` | Service account consumed by every BigQuery/GCS client |
-
-> **Security tip**: Use environment variable `GOOGLE_APPLICATION_CREDENTIALS` for production environments instead of passing the path directly in code.
-
----
-
-## Global Dashboard
-
-`app/global_dashboard.py` renders a live multi-hazard interface:
-
-- **Filters**: risk type, date range (single day or span), map/trend/table toggles.
-- **Visuals**:
-  - PyDeck scatter map (color-coded risk levels).
-  - Altair trend plot (mean risk per day).
-  - Top 20 high-risk countries (bar chart from `country_summary_ext`).
-- **Insight panel**: peak risk location/date, global mean, high-risk share.
-- **Data export**: downloadable filtered CSV.
-
-Run with:
-```bash
-streamlit run app/global_dashboard.py
+python -m jobs.planton_jobs.build_snapshot
 ```
 
-Common warnings such as “BigQuery Storage module not found” simply indicate the client is falling back to REST queries (acceptable for development). Install `google-cloud-bigquery-storage` if you prefer the optimized path.
+## Deployment
 
----
+Deployment guidance for Cloud Run and the scheduled job is in `deploy/cloud-run/README.md`.
 
-## Automation Hints
+## Notes
 
-- **Nightly global refresh**
-  ```bash
-  0 6 * * * \
-    python ingestion/global_ingest.py && \
-    python processing/global_transform.py && \
-    python upload/gcs_uploader.py && \
-    python sync/bigquery_sync.py && \
-    python models/feature_engineering.py && \
-    python models/train_models.py && \
-    python models/forecast_engine.py && \
-    python upload/gcs_model_uploader.py && \
-    python sync/bq_models_sync.py && \
-    python pipeline/run_phase3a.py
-  ```
-- Use Cloud Scheduler or GitHub Actions for managed runs.
-- Monitor BigQuery table sizes; consider partitioned tables if growth increases.
-
----
-
-## Troubleshooting
-
-| Symptom | Likely Cause | Resolution |
-|---------|--------------|------------|
-| `ModuleNotFoundError: No module named 'utils'` | Streamlit run from different working directory | `cd` into repo root or ensure `app/global_dashboard.py` remains as shipped (adds project root to `sys.path`). |
-| `No matching signature for operator BETWEEN` | Mixing INT64 date columns with string comparisons | Phase 5 update applies safe casts; re-run scripts to ensure latest app version. |
-| `Parquet column 'lat' has type INT64` | Older forecast parquet generated before float cast | Rerun `python models/forecast_engine.py` + upload/sync; new Parquet uses float lat/lon. |
-| `ValueError: not enough values to unpack` on date picker | Single-day selection in Streamlit sidebar | Phase 5 patch now handles single date; pull latest README/app files. |
-| BigQuery “Storage module not found” warning | Optional dependency missing | `pip install google-cloud-bigquery-storage` (optional). |
-
----
-
-## License & Attribution
-
-This project is a composite exercise around open climate datasets (NASA POWER, Open-Meteo ERA5). Respect upstream data usage policies when deploying the system. README and codebase authored as part of Codex Phase 1–5 automation. Enjoy building with it! 🎯
+- `config/planton-bigquery-key.json`, `data_v2/`, and `planton_v2/` are treated as local-only reference material and are ignored by git.
+- The V2 frontend uses a climate-specific visual palette: deep ocean and glacier tones for the base system, with stable hazard accents for drought, flood, and heatwave.

@@ -1,0 +1,23 @@
+[project]
+name = "planton-climate-api"
+version = "2.0.0"
+description = "FastAPI backend for Planton Climate V2"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.135.2",
+  "uvicorn[standard]==0.38.0",
+  "pandas==2.3.3",
+  "pyarrow==21.0.0",
+  "pydantic-settings==2.11.0",
+  "google-cloud-bigquery==3.38.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx==0.28.1",
+  "pytest==8.4.2"
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"

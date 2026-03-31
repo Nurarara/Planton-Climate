@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Dict
 
 from google.api_core.exceptions import NotFound  # type: ignore[import-not-found]
 
-DATASET_ID = "planton-476021.planton_global"
-CREDENTIALS_PATH = Path("config/planton-bigquery-key.json")
-BUCKET_NAME = "planton-global-data"
+from utils.gcp import get_bigquery_client
+
+DATASET_ID = os.getenv("PLANTON_BIGQUERY_DATASET", "planton-476021.planton_global")
+BUCKET_NAME = os.getenv("PLANTON_BUCKET_NAME", "planton-global-data")
 
 TABLE_URIS: Dict[str, str] = {
     "drought_risk_ext": f"gs://{BUCKET_NAME}/models/drought_risk_global_*.parquet",
@@ -17,11 +19,7 @@ TABLE_URIS: Dict[str, str] = {
 
 
 def _get_bigquery_client():
-    from google.cloud import bigquery  # type: ignore[import-not-found]
-
-    if not CREDENTIALS_PATH.exists():
-        raise FileNotFoundError(f"BigQuery credentials not found at {CREDENTIALS_PATH}")
-    return bigquery.Client.from_service_account_json(str(CREDENTIALS_PATH))
+    return get_bigquery_client()
 
 
 def ensure_dataset(client) -> None:

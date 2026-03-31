@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Iterable
+
+from utils.gcp import get_storage_client
 
 
 def _iter_files(directory: Path, pattern: str) -> Iterable[Path]:
@@ -13,17 +16,13 @@ def _iter_files(directory: Path, pattern: str) -> Iterable[Path]:
 def upload_to_gcs(
     processed_dir: Path = Path("data/processed"),
     models_dir: Path = Path("data/models"),
-    bucket_name: str = "planton-global-data",
-    credentials_path: Path = Path("config/planton-bigquery-key.json"),
+    bucket_name: str = os.getenv("PLANTON_BUCKET_NAME", "planton-global-data"),
+    credentials_path: Path | None = None,
 ) -> None:
-    from google.cloud import storage  # type: ignore[import-not-found]
-
     if not processed_dir.exists():
         raise FileNotFoundError(f"Processed directory not found: {processed_dir}")
-    if not credentials_path.exists():
-        raise FileNotFoundError(f"GCS credentials not found: {credentials_path}")
 
-    client = storage.Client.from_service_account_json(str(credentials_path))
+    client = get_storage_client(credentials_path=credentials_path)
     bucket = client.bucket(bucket_name)
 
     for filepath in _iter_files(processed_dir, "features_global_*.parquet"):
