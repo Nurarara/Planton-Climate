@@ -204,4 +204,4 @@ Common warnings such as “BigQuery Storage module not found” simply indicate 
 
 ## License & Attribution
 
-This project is a composite exercise around open climate datasets (NASA POWER, Open-Meteo ERA5). Respect upstream data usage policies when deploying the system. README and codebase authored as part of Codex Phase 1–5 automation. Enjoy building with it! 🎯
+This project is a composite exercise around open climate datasets (NASA POWER, Open-Meteo ERA5). Respect upstream data usage policies when deploying the system. 
